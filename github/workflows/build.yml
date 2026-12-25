@@ -1,0 +1,51 @@
+name: Build OBS Plugin
+
+on:
+  workflow_dispatch:
+  push:
+
+env:
+  OBS_VERSION: 31.1.1
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: OBS-Header holen
+        uses: actions/checkout@v7
+        with:
+          repository: obsproject/obs-studio
+          ref: ${{ env.OBS_VERSION }}
+          path: obs
+          sparse-checkout: libobs
+
+      - uses: ilammy/msvc-dev-cmd@v1
+
+      - name: obs.lib erzeugen
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download $env:OBS_VERSION --repo obsproject/obs-studio --pattern "OBS-Studio-$env:OBS_VERSION-Windows-x64.zip" --output obs.zip
+          Expand-Archive obs.zip obsbin
+          $def = @("LIBRARY obs", "EXPORTS")
+          dumpbin /exports obsbin\bin\64bit\obs.dll | ForEach-Object {
+            if ($_ -match '^\s+\d+\s+[0-9A-F]+\s+[0-9A-F]+\s+(\S+)') { $def += $matches[1] }
+          }
+          $def | Set-Content obs.def -Encoding ascii
+          lib /def:obs.def /machine:x64 /out:obs.lib
+
+      - name: Kompilieren
+        shell: cmd
+        run: |
+          cl /nologo /LD /O2 /EHsc /std:c++17 /MD /utf-8 /DUNICODE /D_UNICODE plugin.cpp /I obs\libobs /Fe:obs-no-discord.dll /link obs.lib mmdevapi.lib ole32.lib
+          mkdir dist\obs-no-discord\bin\64bit
+          copy obs-no-discord.dll dist\obs-no-discord\
+          copy obs-no-discord.dll dist\obs-no-discord\bin\64bit\
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: obs-no-discord
+          path: dist
