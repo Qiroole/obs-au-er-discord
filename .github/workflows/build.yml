@@ -40,7 +40,8 @@ jobs:
       - name: Kompilieren
         shell: cmd
         run: |
-          cl /nologo /LD /O2 /EHsc /std:c++17 /MD /utf-8 /DUNICODE /D_UNICODE plugin.cpp /I obs\libobs /Fe:obs-no-discord.dll /link obs.lib mmdevapi.lib ole32.lib
+          type nul > obs\libobs\obsconfig.h
+          cl /nologo /LD /O2 /EHsc /std:c++17 /MD /utf-8 /DUNICODE /D_UNICODE /DOBS_RELEASE_CANDIDATE=0 /DOBS_BETA=0 plugin.cpp /I obs\libobs /Fe:obs-no-discord.dll /link obs.lib mmdevapi.lib ole32.lib
           mkdir dist\obs-no-discord\bin\64bit
           copy obs-no-discord.dll dist\obs-no-discord\
           copy obs-no-discord.dll dist\obs-no-discord\bin\64bit\
